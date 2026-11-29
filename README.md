@@ -1,6 +1,10 @@
 # ASL Live — Real-Time ASL to English Web Translator
 
-An academic Deep Learning & Computer Vision system for real-time **American Sign Language (ASL)** recognition across both **15 dynamic words** and **26 fingerspelled letters (`A–Z`)**, served through a minimalist browser interface powered by **FastAPI**, **WebSockets**, **ONNX Runtime**, and **MediaPipe Tasks**.
+An academic Deep Learning & Computer Vision system for real-time **American Sign Language (ASL)** recognition across both **15 dynamic words** and **26 fingerspelled letters (`A–Z`)**, served through a minimalist responsive browser interface powered by **FastAPI**, **WebSockets**, **ONNX Runtime (`ORT_ENABLE_ALL`, FP32 + INT8)**, and **MediaPipe Tasks**.
+
+* **Live Cloud Web App (Vercel):** https://asl-live-aai3001.vercel.app/
+* **Submission Deliverables:** [Poster (PDF)](submissions/AAI3001_ASL_Live_Poster.pdf) · [Group Contributions & AI Reflection (PDF)](submissions/AAI3001_Group_Contributions_and_AI_Reflection.pdf)
+* **Team (AAI3001 Tri 1, 2026):** Thaw Zin Htun (`2502712`), Wilson Teng Hao Feng (`2503002`), Zayar Hpoun Myint (`2502688`), Siyona Shailesh Naik (`2502714`), Troy Ang Songze (`2503451`)
 
 ---
 
@@ -8,8 +12,8 @@ An academic Deep Learning & Computer Vision system for real-time **American Sign
 
 | Track | Active Model Architecture | Size (FP32 → INT8) | Local CPU Latency (FP32 / INT8) | Held-Out Test Performance |
 | :--- | :--- | :--- | :--- | :--- |
-| **Words (15)** | **v2 Dual Architecture + SupCon** (`asl_words_conformer.onnx` + `_int8.onnx`) | `9.185 MB → 5.650 MB` (`-38.5%`) | `3.48 ms` / `4.58 ms` | **100.00% Top-1 · 100.00% Macro-F1** (5-Fold CV: **97.68% ± 2.17%**) |
-| **Letters (`A–Z`)** | **HybridHandNet v2 (ModDrop + Aux + SupCon)** (`asl_letters_hybrid.onnx` + `_int8.onnx`) | `17.931 MB → 4.888 MB` (`-72.7%`) | `4.37 ms` / `94.24 ms` | **99.84% Top-1 · 99.84% Macro-F1** (INT8: `95.21%`) |
+| **Words (15)** | **v2 Dual Architecture + SupCon** (`asl_words_conformer.onnx` + `_int8.onnx`) | `9.185 MB → 5.650 MB` (`-38.5%`) | `3.32 ms` / `4.33 ms` | **100.00% Top-1 · 100.00% Macro-F1** (5-Fold CV: **97.68% ± 2.17%**) |
+| **Letters (`A–Z`)** | **HybridHandNet v2 (ModDrop + Aux + SupCon)** (`asl_letters_hybrid.onnx` + `_int8.onnx`) | `17.931 MB → 4.888 MB` (`-72.7%`) | `4.39 ms` / `86.71 ms` | **99.84% Top-1 · 99.84% Macro-F1** (INT8: `95.21%` · OOD: `50.24%`) |
 
 *(Original v1 baseline weights — `90.78%` Words, `99.90%` Letters — are preserved in [`models/packs/v1_legacy/`](models/packs/v1_legacy/pack_manifest.json) and can be switched live in the header **Pack** selector.)*
 
@@ -27,7 +31,8 @@ An academic Deep Learning & Computer Vision system for real-time **American Sign
 │   ├── 01_Train_ASL_Words_Conformer_2026-11-19.ipynb   # v2 balanced Conformer + BiGRU ensemble & 5-fold CV
 │   ├── 02_Train_ASL_Letters_Hybrid.ipynb               # Executed v1 HybridHandNet notebook
 │   └── 02_Train_ASL_Letters_Hybrid_2026-11-19.ipynb    # v2 Modality Dropout + Synthetic->Real OOD benchmark
-├── demo_images/                             # Reference illustrations for all 15 ASL words
+├── demo_images/                             # Reference diagrams for 15 ASL words + A–Z Alphabet Chart (`asl_alphabet_chart.jpg`)
+├── submissions/                             # Final AAI3001 poster & group contribution/AI reflection PDFs
 ├── models/                                  # Active v2 FP32+INT8 ONNX weights, configs & MediaPipe .task bundles
 │   ├── asl_words_conformer.onnx
 │   ├── asl_words_conformer_int8.onnx
@@ -100,16 +105,16 @@ This starts the local server at **`http://127.0.0.1:8000`** and opens your brows
   - Drag-and-drop or **Upload Video** (`.mp4`, `.mov`, `.avi`, `.webm`, `.mkv`) for full-clip word evaluation via `POST /api/predict/video`.
   - Live **Top-3 Probabilities**, **Hand Motion Energy** gauge, and auto-highlighting 15-word grid.
 - **Letters (`A–Z`) Mode:**
-  - Live webcam fingerspelling with hold-to-confirm stabilization and isolated per-session dynamic `J`/`Z` motion stroke detection.
+  - Live webcam fingerspelling with hold-to-confirm stabilization, isolated per-session dynamic `J`/`Z` motion stroke detection, an inline **ASL Alphabet Chart** beneath Recognition, and a responsive side-by-side **Transcript + 26-Letter Grid** across desktop, tablet, and mobile viewports.
   - Drag-and-drop or **Upload Image** for single-frame hand crop classification via `POST /api/predict/image`.
 - **Live Tuning & Team Dataset Annotation Studio:**
   - Click **Tune** to adjust word confidence, word motion gate, letter confidence, and letter hold duration live over WebSocket.
   - Click **Dataset & Annotate** to record 2s trimmed word clips (`POST /api/calibration/word`) or snapshots (`POST /api/calibration/letter`) with `signer_id`, `lighting`, `background`, `handedness`, and custom new sign labels, manage recent recordings (`DELETE /api/calibration/sample/{id}`), and download `calibration_data.zip` containing `annotations.csv` + `annotations.jsonl`.
 - **Cloud Deployment, Precision Switch & Model Packs:**
-  - Switch between **FP32** and **INT8** quantized ONNX sessions (`POST /api/precision`) and swap pluggable domain/sign-language packs (`models/packs/<pack_id>/`, `POST /api/packs/select`) directly from the header bar.
-  - Deployable locally or in cloud containers (`Dockerfile` / Hugging Face Spaces port `7860`, `/health`, CORS).
+  - Live on **Vercel** (`https://asl-live-aai3001.vercel.app/`), local edge (`python web_app.py`), and containerized **Docker** (`Dockerfile`, port `7860`, `/health`, CORS).
+  - Switch live between **FP32** and **INT8** quantized ONNX sessions (`POST /api/precision`) and swap pluggable model packs (`General ASL` v2 default vs. preserved `v1_legacy` baseline in `models/packs/`, `POST /api/packs/select`) directly from the header bar.
 - **Demo Signs Guide (`Demo Signs` Tab):**
-  - Switch between **Words (15)** (illustrated guides from `demo_images/`) and **Letters (A–Z)** (handshape descriptions + dynamic `J`/`Z` motion tags) with keyword filtering and one-click **Practice** jumps.
+  - Switch between **Words (15)** (illustrated guides from `demo_images/`) and **Letters (A–Z)** (full A–Z reference chart banner + individual handshape descriptions and dynamic `J`/`Z` motion tags) with keyword filtering and one-click **Practice** jumps.
 - **Transcript Builder & Model Hot-Reload:**
   - Built-in **Auto-append** transcript with optional **Polish English** formatting, **Space**, **Undo**, **Clear**, **Copy**, and browser **Speak** (`speechSynthesis`).
   - Click **Reload Models** (`POST /api/reload`) anytime updated ONNX files are placed in `models/`.
@@ -120,11 +125,11 @@ This starts the local server at **`http://127.0.0.1:8000`** and opens your brows
 
 | Criterion | Implemented Evidence | Details & Guides |
 | :--- | :--- | :--- |
-| **1. Dataset & Annotation** | Curated multi-source ASL (`ASL Citizen` + `WLASL`, `Lexset` + `Grassknoted` + OOD real hands) + browser **Dataset & Annotate Studio** (`signer_id`, `lighting`, `background`, `handedness`, clip trimming, custom labels, `annotations.csv`/`.jsonl`) ingested into Colab v2 signer-disjoint splits | [docs/ARCHITECTURE_AND_SCALABILITY.md](docs/ARCHITECTURE_AND_SCALABILITY.md) |
-| **2. Model Development** | v2 ablation architectures: `Conformer v2 + BiGRU Ensemble + SupervisedContrastiveLoss (SupCon)` (Words) and `HybridHandNet v2` with **Modality Dropout + Auxiliary Supervision + SupCon** + **Synthetic→Real OOD benchmark** (Letters) | [colab/01_Train_ASL_Words_Conformer_2026-11-19.ipynb](colab/01_Train_ASL_Words_Conformer_2026-11-19.ipynb) · [colab/02_Train_ASL_Letters_Hybrid_2026-11-19.ipynb](colab/02_Train_ASL_Letters_Hybrid_2026-11-19.ipynb) |
-| **3. Deployment & Optimization** | **Cloud** (`Dockerfile`, Hugging Face Spaces port `7860`, `/health`, CORS) + **Local** (`ORT_ENABLE_ALL` graph fusion, FP32 vs INT8 dynamic quantization, `scripts/optimize_models.py`, live FP32/INT8 switcher) | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| **4. User Interface** | Minimalist white React-free SPA with live webcam/upload inference, dismissible onboarding tips, **Demo Signs** interactive guide, live tuning sliders, and team annotation manager | [web/static/index.html](web/static/index.html) |
-| **5. Scalability** | Pluggable `models/packs/<pack_id>/` registry adapting dynamically to arbitrary class counts/domains (`General ASL`, `Medical`, `SgSL`) plus custom-label annotation studio | [docs/ARCHITECTURE_AND_SCALABILITY.md](docs/ARCHITECTURE_AND_SCALABILITY.md) |
+| **1. Dataset & Annotation** | Multi-source ASL curation (`ASL Citizen`, `WLASL`, `Lexset`, `Grassknoted`, external OOD) + own team-recorded/annotated webcam dataset via **Dataset & Annotate Studio** (`signer_id`, `lighting`, `background`, `handedness`, clip trimming, custom labels, `annotations.csv`/`.jsonl`) ingested into strictly signer-disjoint Colab v2 splits | [docs/ARCHITECTURE_AND_SCALABILITY.md](docs/ARCHITECTURE_AND_SCALABILITY.md) |
+| **2. Model Development** | Novel `48×688` kinematics + `GroupNorm ConformerV2` + `BiGRU` + `SupConLoss` + `WeightedRandomSampler` (**90.78% → 100.00%** held-out, **97.68% ± 2.17%** 5-fold CV) and `HybridHandNetV2` (`EfficientNet-B0` + 98d geo + Modality Dropout + Aux Heads + `LetterSupConLoss` + `DynamicJZDetector`, **99.84%** test / **50.24%** OOD) | [colab/01_Train_ASL_Words_Conformer_2026-11-19.ipynb](colab/01_Train_ASL_Words_Conformer_2026-11-19.ipynb) · [colab/02_Train_ASL_Letters_Hybrid_2026-11-19.ipynb](colab/02_Train_ASL_Letters_Hybrid_2026-11-19.ipynb) |
+| **3. Deployment & Optimization** | **Both Cloud** (`https://asl-live-aai3001.vercel.app/` + `Dockerfile`, `/health`, CORS) **and Local Edge** (`ORT_ENABLE_ALL` graph fusion, `max_abs_diff = 4.74e-06` parity, FP32 `3.32 / 4.39 ms` vs. INT8 `-38.5% / -72.7%` compression + live FP32/INT8 toggle, `scripts/optimize_models.py`) | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [models/optimization_report.json](models/optimization_report.json) |
+| **4. User Interface** | Responsive minimalist white SPA across desktop/tablet/mobile with live webcam/upload inference, dismissible onboarding tips, **Demo Signs + ASL Alphabet Chart** guides, live threshold sliders, TTS transcript builder, and team annotation studio | [web/static/index.html](web/static/index.html) |
+| **5. Scalability** | Live pluggable `models/packs/<pack_id>/` registry (`General ASL` v2 ↔ preserved `v1_legacy` comparison, dynamically adaptable to `N` classes/domains such as Medical ASL or SgSL) + custom-label annotation studio + 11/11 automated `pytest` checks | [docs/ARCHITECTURE_AND_SCALABILITY.md](docs/ARCHITECTURE_AND_SCALABILITY.md) · [tests/test_features_and_logic.py](tests/test_features_and_logic.py) |
 
 ---
 

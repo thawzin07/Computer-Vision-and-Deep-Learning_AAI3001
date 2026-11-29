@@ -8,7 +8,7 @@ This document describes the end-to-end inference architecture, dataset annotatio
 
 ```mermaid
 flowchart LR
-    Cam["Browser Webcam / Upload"] -->|"JPEG Frames (WebSocket /ws/live)"| Backend["FastAPI Backend (Local or Cloud Docker)"]
+    Cam["Browser Webcam / Upload"] -->|"JPEG Frames (WebSocket /ws/live)"| Backend["FastAPI Backend (Local, Vercel Cloud, or Docker)"]
     Backend --> MP["MediaPipe Holistic / HandLandmarker"]
     MP -->|"Words: 688-dim Sequence (48x688)"| Pack["ModelRegistry Active Pack + Precision (FP32 / INT8)"]
     MP -->|"Letters: 224x224 Crop + 98-dim Geo"| Pack
@@ -23,7 +23,7 @@ flowchart LR
 
 ## 2. Pluggable Model Pack Architecture (`models/packs/<pack_id>/`)
 
-All UI labels, ONNX input/output bindings, and classification heads adapt dynamically from `word_model_config.json` and `letter_model_config.json` rather than hard-coded label lists.
+All UI labels, ONNX input/output bindings, and classification heads adapt dynamically from `word_model_config.json` and `letter_model_config.json` rather than hard-coded label lists. The shipped [`models/packs/v1_legacy/`](../models/packs/v1_legacy/pack_manifest.json) pack demonstrates live A/B switching between v2 and original v1 models directly in the web UI.
 
 To add a new vocabulary domain or sign language without modifying application code:
 

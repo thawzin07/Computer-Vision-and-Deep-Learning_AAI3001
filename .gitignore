@@ -19,6 +19,9 @@ models/*.tmp
 calibration_data/*
 !calibration_data/.gitkeep
 
-# OS / editor artifacts
+# OS / editor artifacts & local editable submission drafts (keep final PDFs tracked)
 .DS_Store
 Thumbs.db
+~$*
+submissions/*.docx
+submissions/*.pptx
