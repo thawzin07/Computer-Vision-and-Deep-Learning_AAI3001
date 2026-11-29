@@ -133,6 +133,47 @@ This starts the local server at **`http://127.0.0.1:8000`** and opens your brows
 
 ---
 
+## Datasets, Curation & Data Processing
+
+### 1. Public Datasets Used for Training & OOD Evaluation
+
+| Track | Dataset Source | Domain / Purpose | Link |
+| :--- | :--- | :--- | :--- |
+| **Words (15)** | **ASL Citizen** (Microsoft Research) | Diverse community-sourced isolated dynamic ASL word videos (selectively streamed for the 15 target words) | https://www.microsoft.com/en-us/research/project/asl-citizen/ |
+| **Words (15)** | **WLASL Processed** | Word-level American Sign Language multi-signer enrichment clips | https://www.kaggle.com/datasets/risangbaskoro/wlasl-processed |
+| **Letters (`A–Z`)** | **Synthetic ASL Alphabet** (Lexset) | Clean rendered 3D handshapes across controlled camera angles & lighting (`Experiment A` source domain) | https://www.kaggle.com/datasets/lexset/synthetic-asl-alphabet |
+| **Letters (`A–Z`)** | **ASL Alphabet** (Grassknoted) | Real human webcam hands across varied backgrounds (`Experiment A` target real domain + `Experiment B` production) | https://www.kaggle.com/datasets/grassknoted/asl-alphabet |
+| **Letters (`A–Z`)** | **ASL Alphabet Test** (`danrasband`) *(fallback: `debashishsau`)* | Strictly held-out unseen real-signer test benchmark | https://www.kaggle.com/datasets/danrasband/asl-alphabet-test · [mirror](https://www.kaggle.com/datasets/debashishsau/aslamerican-sign-language-aplhabet-dataset) |
+
+### 2. Data Curation, Cleaning & Feature Formatting Pipeline
+
+* **Words Track (`src/asl_live/features.py` & `scripts/nb_words_v2.py`):**
+  * **Gloss Normalization & Deduplication:** Maps variant raw gloss labels (e.g., `THANKYOU` / `THANK YOU`) onto the canonical 15-word vocabulary (`normalize_gloss`) and removes duplicate clip paths.
+  * **Class Balancing:** Applies uniform per-word archive sampling (`150` clips/word) plus `WeightedRandomSampler` and inverse-sqrt class weights to eliminate v1's 2× majority skew toward `eat` and `want`.
+  * **Quality Filtering & Temporal Cleaning:** Discards corrupted or short clips (`< 6` frames), caps long clips uniformly at `96` frames, filters low-visibility clips with `< 18%` MediaPipe hand-detection rate, linearly interpolates across brief landmark dropouts (`max_gap=3`), and resamples cleanly to `48` fixed frames (`WORD_SEQ_LEN`).
+  * **Biomechanical Representation (`48 × 688`):** Formats each frame into shoulder-width normalized upper-body pose + dual hands, wrist-relative hand locals, `30` finger-joint angle cosines, `16` fingertip/face/inter-hand distances, presence flags, plus temporal velocity and acceleration, split strictly by `StratifiedGroupKFold` (`0` signer overlap across Train/Val/Test).
+* **Letters Track (`src/asl_live/features.py` & `scripts/nb_letters_v2.py`):**
+  * **Border-Safe Landmark Filtering:** Pads raw images (`18%` replicate border) before `MediaPipe HandLandmarker` inference and automatically rejects images with zero detected hands.
+  * **Left/Right Canonicalization:** Unifies handedness by horizontally flipping left-hand crops and reflecting landmarks (`1.0 - x`), producing tight `1.45×` square `224 × 224` RGB (`uint8`) hand crops paired with `98-dim` scale- and translation-invariant 3D hand geometry (plus domain-randomized color, perspective, blur, and erasing augmentations during training).
+
+### 3. Team Webcam Calibration & Annotation *(Privacy-Preserving)*
+
+* **Privacy Note:** Raw team webcam videos and hand snapshots recorded under `calibration_data/` are **intentionally excluded from this public repository** via `.gitignore` (only `calibration_data/.gitkeep` is committed) to protect contributor privacy.
+* **In-Browser Curation, Cleaning & Structured Annotation:** Using our built-in **Dataset & Annotate Studio** (`src/asl_live/calibration.py`), team contributors recorded real webcam samples under varied `lighting` (`normal`, `bright`, `low_light`, `backlit`), `background` (`plain`, `cluttered`), and `handedness` (`right`, `left`, `both`), trimmed clip start/end boundaries (`trim_start_pct` / `trim_end_pct`), removed poor takes (`DELETE /api/calibration/sample/{sample_id}`), and exported structured provenance logs (`annotations.csv` and `annotations.jsonl`) with real `signer_id` tags so Colab v2 ingested team recordings directly into signer-disjoint training splits (`3×`–`4×` train adaptation weight, strictly isolated from Test).
+
+---
+
+## Training Notebooks Overview (`colab/`)
+
+| Notebook | Role & Summary |
+| :--- | :--- |
+| [01_Train_ASL_Words_Conformer.ipynb](colab/01_Train_ASL_Words_Conformer.ipynb) | **Words v1 (Executed Baseline — Preserved):** Initial 688-dim Kinematic Conformer (`90.78%` Top-1 / `91.04%` Macro-F1); diagnostic plots revealed `eat`/`want` class imbalance and small-split Conformer overfitting. |
+| [01_Train_ASL_Words_Conformer_2026-11-19.ipynb](colab/01_Train_ASL_Words_Conformer_2026-11-19.ipynb) | **Words v2 (Active Production):** Reuses v1 Drive caches + ingests team `annotations.csv`; adds `WeightedRandomSampler`, `GroupNorm ConformerV2` + `DropPath` + warm-up EMA, **`SupConLoss`**, 6-model ablation (`100.00%` held-out), 5-fold signer-independent CV (`97.68% ± 2.17%`), and **FP32 + INT8 ONNX** export. |
+| [02_Train_ASL_Letters_Hybrid.ipynb](colab/02_Train_ASL_Letters_Hybrid.ipynb) | **Letters v1 (Executed Baseline — Preserved):** Dual-branch `HybridHandNetV1` (`EfficientNet-B0` + 98-dim geometry, `99.90%` multi-source accuracy). |
+| [02_Train_ASL_Letters_Hybrid_2026-11-19.ipynb](colab/02_Train_ASL_Letters_Hybrid_2026-11-19.ipynb) | **Letters v2 (Active Production):** Upgrades to `HybridHandNetV2` (**Modality Dropout + Auxiliary Heads + `LetterSupConLoss`**), domain-randomized augmentations, **Experiment A** (`Synthetic → Real` OOD `50.24%`), **Experiment B** 5-way ablation (`99.84%`), Grad-CAM + gate + UMAP analysis, and **FP32 + INT8 ONNX** export. |
+
+---
+
 ## Retraining on Google Colab
 
 1. Open [Google Colab](https://colab.research.google.com/) and upload the dated v2 notebooks:
